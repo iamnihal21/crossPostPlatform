@@ -3,17 +3,18 @@ import test from "node:test";
 import { createYouTubeResumableUpload, getYouTubeVideo } from "./youtube.ts";
 
 test("starts a resumable YouTube upload without exposing the token in the URL", async () => {
+  const sessionUrl = "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=test-session";
   const originalFetch = globalThis.fetch;
   let capturedUrl = "";
   let capturedInit: RequestInit | undefined;
   globalThis.fetch = async (url, init) => {
     capturedUrl = String(url);
     capturedInit = init;
-    return new Response(null, { status: 200, headers: { location: "https://upload.youtube.test/session" } });
+    return new Response(null, { status: 200, headers: { location: sessionUrl } });
   };
   try {
     const uploadUrl = await createYouTubeResumableUpload({ accessToken: "secret-token", title: "Demo", description: "Description", privacy: "private", mimeType: "video/mp4", fileSize: 1234 });
-    assert.equal(uploadUrl, "https://upload.youtube.test/session");
+    assert.equal(uploadUrl, sessionUrl);
     assert.match(capturedUrl, /uploadType=resumable/);
     assert.equal(capturedUrl.includes("secret-token"), false);
     assert.equal(new Headers(capturedInit?.headers).get("Authorization"), "Bearer secret-token");

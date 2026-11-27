@@ -26,17 +26,12 @@ export async function publishLinkedInTextPost(input: LinkedInPublishInput) {
       isReshareDisabledByAuthor: false,
     }),
     cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
   });
 
   const responseText = await response.text();
-  if (!response.ok) {
-    let message = `LinkedIn rejected the post (${response.status}).`;
-    try {
-      const payload = JSON.parse(responseText) as { message?: string };
-      if (payload.message) message = payload.message;
-    } catch { /* LinkedIn occasionally returns an empty or non-JSON error body. */ }
-    throw new Error(message);
-  }
+  if (!response.ok) throw new Error(`LinkedIn rejected the post (HTTP ${response.status}).`);
 
   let responseId = response.headers.get("x-restli-id");
   if (!responseId && responseText) {

@@ -1,6 +1,6 @@
 import type { User } from "@supabase/supabase-js";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { ensureDefaultWorkspace } from "@/lib/social/connections";
+import { assertWorkspaceWriter, ensureDefaultWorkspace } from "@/lib/social/connections";
 
 export type ProjectStatus = "active" | "archived";
 export type ProjectInput = {
@@ -40,6 +40,7 @@ async function validateAccountIds(workspaceId: string, accountIds: string[]) {
 
 export async function createProject(user: User, input: ProjectInput) {
   const workspaceId = await ensureDefaultWorkspace(user);
+  await assertWorkspaceWriter(user.id, workspaceId);
   const accountIds = await validateAccountIds(workspaceId, input.socialAccountIds);
   const admin = createSupabaseAdminClient();
   const { data: project, error } = await admin.from("projects").insert({
@@ -61,6 +62,7 @@ export async function createProject(user: User, input: ProjectInput) {
 
 export async function updateProject(user: User, projectId: string, input: ProjectInput & { status?: ProjectStatus }) {
   const workspaceId = await ensureDefaultWorkspace(user);
+  await assertWorkspaceWriter(user.id, workspaceId);
   const accountIds = await validateAccountIds(workspaceId, input.socialAccountIds);
   const admin = createSupabaseAdminClient();
   const { data: project, error } = await admin.from("projects").update({

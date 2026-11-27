@@ -4,6 +4,7 @@ import { encryptSecret } from "@/lib/social/crypto";
 import type { DiscoveredSocialAccount } from "@/lib/social/discovery";
 import type { OAuthTokenSet } from "@/lib/social/oauth";
 import type { SocialProviderId } from "@/lib/social/providers";
+import { canManageSocialConnections, canWriteWorkspace } from "@/lib/security-policy";
 
 export async function getDefaultWorkspaceId(userId: string) {
   const admin = createSupabaseAdminClient();
@@ -38,10 +39,19 @@ export async function ensureDefaultWorkspace(user: User) {
   return workspace.id as string;
 }
 
-export async function assertWorkspaceMembership(userId: string, workspaceId: string) {
+export async function getWorkspaceRole(userId: string, workspaceId: string) {
   const admin = createSupabaseAdminClient();
-  const { data, error } = await admin.from("workspace_members").select("workspace_id").eq("workspace_id", workspaceId).eq("user_id", userId).maybeSingle();
-  if (error || !data) throw new Error("You do not have access to this workspace.");
+  const { data, error } = await admin.from("workspace_members").select("role").eq("workspace_id", workspaceId).eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return data?.role as string | undefined;
+}
+
+export async function assertWorkspaceWriter(userId: string, workspaceId: string) {
+  if (!canWriteWorkspace(await getWorkspaceRole(userId, workspaceId))) throw new Error("You do not have permission to modify this workspace.");
+}
+
+export async function assertConnectionManager(userId: string, workspaceId: string) {
+  if (!canManageSocialConnections(await getWorkspaceRole(userId, workspaceId))) throw new Error("Only workspace owners and admins can manage social connections.");
 }
 
 export async function saveSocialConnection(input: { user: User; workspaceId: string; provider: SocialProviderId; tokens: OAuthTokenSet; accounts: DiscoveredSocialAccount[] }) {
@@ -87,7 +97,7 @@ export async function saveSocialConnection(input: { user: User; workspaceId: str
 export async function listSocialConnections(user: User) {
   const workspaceId = await ensureDefaultWorkspace(user);
   const admin = createSupabaseAdminClient();
-  const { data, error } = await admin.from("social_connections").select("id,provider,status,scopes,expires_at,connected_at,social_accounts(id,platform,display_name,username,avatar_url)").eq("workspace_id", workspaceId).order("connected_at", { ascending: false });
+  const { data, error } = await admin.from("social_connections").select("id,provider,status,scopes,expires_at,connected_at,social_accounts(id,platform,display_name,username,avatar_url)").eq("workspace_id", workspaceId).neq("status", "revoked").order("connected_at", { ascending: false });
   if (error) throw error;
   return { workspaceId, connections: data };
 }

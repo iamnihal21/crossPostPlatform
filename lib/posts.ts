@@ -5,7 +5,8 @@ import { postInputSchema, postMediaLimit, postMediaTypes } from "@/lib/post-sche
 import { publishSocialPost } from "@/lib/publishing/social";
 import { publishLinkedInTextPost } from "@/lib/publishing/linkedin";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { ensureDefaultWorkspace } from "@/lib/social/connections";
+import { assertWorkspaceWriter, ensureDefaultWorkspace, getWorkspaceRole } from "@/lib/social/connections";
+import { canWriteWorkspace, publishingEnabled } from "@/lib/security-policy";
 import { decryptSecret } from "@/lib/social/crypto";
 
 export type PostInput = z.infer<typeof postInputSchema>;
@@ -72,6 +73,7 @@ async function publishTarget(post: { workspace_id: string; project_id: string; c
 }
 
 export async function publishQueuedPost(postId: string) {
+  if (!publishingEnabled()) return null;
   const admin = createSupabaseAdminClient();
   const now = new Date().toISOString();
   const { data: post, error } = await admin.from("posts").update({ status: "publishing", updated_at: now })
@@ -85,12 +87,14 @@ export async function publishQueuedPost(postId: string) {
   if (projectError) throw projectError;
   const { data: targets, error: targetError } = await admin.from("post_targets").select("id,social_account_id,platform,status").eq("post_id", post.id);
   if (targetError) throw targetError;
+  const creatorCanPublish = canWriteWorkspace(await getWorkspaceRole(post.created_by, post.workspace_id));
 
   const results = await Promise.all((targets as Target[]).map(async (target) => {
     let providerPostId: string | undefined;
     let message: string | undefined;
     try {
       if (project?.status !== "active") throw new Error("The project is archived.");
+      if (!creatorCanPublish) throw new Error("The post creator can no longer publish in this workspace.");
       providerPostId = await publishTarget(post, target);
     } catch (error) {
       message = getErrorMessage(error).slice(0, 1000);
@@ -118,6 +122,8 @@ export async function publishQueuedPost(postId: string) {
 
 export async function createPost(user: User, input: PostInput) {
   const workspaceId = await ensureDefaultWorkspace(user);
+  await assertWorkspaceWriter(user.id, workspaceId);
+  if (input.action !== "draft" && !publishingEnabled()) throw new Error("Publishing is paused.");
   const admin = createSupabaseAdminClient();
   const { data: project, error: projectError } = await admin.from("projects").select("id")
     .eq("id", input.projectId).eq("workspace_id", workspaceId).eq("status", "active").maybeSingle();

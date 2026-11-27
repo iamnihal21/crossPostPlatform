@@ -35,9 +35,12 @@ export async function createYouTubeResumableUpload(input: { accessToken: string;
     const payload = await response.json().catch(() => null) as { error?: { message?: string } } | null;
     throw new Error(payload?.error?.message ?? `YouTube could not start the upload (${response.status}).`);
   }
-  const uploadUrl = response.headers.get("location");
-  if (!uploadUrl) throw new Error("YouTube did not return a resumable upload URL.");
-  return uploadUrl;
+  const uploadUrl = new URL(response.headers.get("location") ?? "");
+  if (uploadUrl.origin !== "https://www.googleapis.com" || uploadUrl.username || uploadUrl.password ||
+      uploadUrl.pathname !== "/upload/youtube/v3/videos" || !uploadUrl.searchParams.get("upload_id")) {
+    throw new Error("YouTube returned an unexpected upload URL.");
+  }
+  return uploadUrl.href;
 }
 
 export async function getYouTubeVideo(input: { accessToken: string; videoId: string }) {

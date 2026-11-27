@@ -95,6 +95,16 @@ curl --fail-with-body -H "Authorization: Bearer $CRON_SECRET" http://localhost:3
 
 The worker claims up to three due posts per call. Calendar lists the scheduled time in UTC and allows cancellation until a worker starts publishing. Overview records platform errors. Check the destination account before reposting after a timeout, since a provider may have accepted the request before the response was lost.
 
+## Staging and account security
+
+Apply `202611270002_revoke_social_connections.sql` before deploying the account security update. Workspace owners and admins manage social connections. Members can publish, and viewers cannot write. Disconnecting a provider clears its credentials in Postlane, preserves post history, and cancels scheduled posts with a destination on that connection. To invalidate the provider grant itself, remove Postlane in the provider's connected-app settings. This also helps contain previously issued upload links or requests already handed to a provider.
+
+For a company rollout, set `PUBLISHING_ENABLED=false` on every app and worker instance before connecting production accounts. This pauses new Postlane sends and YouTube upload sessions while keeping drafts and analytics available. It does not recall in-flight provider requests or already-issued upload URLs. Review the queue before setting `PUBLISHING_ENABLED=true`, because overdue scheduled posts become eligible immediately. Existing deployments that omit the flag keep their publishing behavior.
+
+Use the production HTTPS origin as `NEXT_PUBLIC_APP_URL`. Restrict portal sign-ups in Supabase for an internal deployment. Keep `TOKEN_ENCRYPTION_KEY`, the service-role credential, and the scheduler secret server-side. Configure the reverse proxy and monitoring to omit OAuth callback query strings, cookies, authorization headers, and signed URLs.
+
+Before rollout, test with an owner, a viewer, a separate workspace, and disposable social channels. Verify role boundaries, private credential storage, disconnect and provider-side revocation, one immediate publish, and one scheduled publish. Compare views and reach in the native analytics tools before and during a small pilot. Platform algorithms, media and audience behavior determine distribution, so a pilot cannot certify identical reach.
+
 ## Live preview
 
 https://postlane-social-studio.shadylotus256.chatgpt.site

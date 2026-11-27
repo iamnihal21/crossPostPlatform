@@ -1,23 +1,24 @@
-import { createCodeChallenge, createRandomValue } from "@/lib/social/crypto";
-import { getProviderCredentials, providerDefinitions, type SocialProviderId } from "@/lib/social/providers";
+import { createCodeChallenge, createRandomValue, decryptSecret, encryptSecret } from "./crypto.ts";
+import { getProviderCredentials, providerDefinitions, type SocialProviderId } from "./providers.ts";
 
-export type OAuthSession = { state: string; codeVerifier?: string; workspaceId: string; createdAt: number };
+export type OAuthSession = { state: string; codeVerifier?: string; workspaceId: string; userId: string; provider: SocialProviderId; createdAt: number };
 export type OAuthTokenSet = { accessToken: string; refreshToken?: string; expiresIn?: number; scopes: string[]; providerUserId?: string };
 
-export function encodeOAuthSession(session: OAuthSession) {
-  return Buffer.from(JSON.stringify(session)).toString("base64url");
+export async function encodeOAuthSession(session: OAuthSession) {
+  return encryptSecret(JSON.stringify(session), "postlane-oauth-session");
 }
 
-export function decodeOAuthSession(value?: string): OAuthSession | null {
+export async function decodeOAuthSession(value?: string): Promise<OAuthSession | null> {
   if (!value) return null;
   try {
-    const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as OAuthSession;
-    if (!parsed.state || !parsed.workspaceId || Date.now() - parsed.createdAt > 10 * 60 * 1000) return null;
+    const parsed = JSON.parse(await decryptSecret(value, "postlane-oauth-session")) as OAuthSession;
+    const age = Date.now() - parsed.createdAt;
+    if (!parsed.state || !parsed.workspaceId || !parsed.userId || !Number.isFinite(age) || age < 0 || age > 10 * 60 * 1000) return null;
     return parsed;
   } catch { return null; }
 }
 
-export async function createAuthorizationRequest(provider: SocialProviderId, redirectUri: string, workspaceId: string) {
+export async function createAuthorizationRequest(provider: SocialProviderId, redirectUri: string, workspaceId: string, userId: string) {
   const definition = providerDefinitions[provider];
   const { clientId } = getProviderCredentials(provider);
   const state = createRandomValue();
@@ -35,7 +36,6 @@ export async function createAuthorizationRequest(provider: SocialProviderId, red
   }
   if (provider === "google") {
     authorizationUrl.searchParams.set("access_type", "offline");
-    authorizationUrl.searchParams.set("include_granted_scopes", "true");
     authorizationUrl.searchParams.set("prompt", "consent");
   }
   if (provider === "meta") {
@@ -43,7 +43,7 @@ export async function createAuthorizationRequest(provider: SocialProviderId, red
     authorizationUrl.pathname = `/${graphVersion}/dialog/oauth`;
   }
 
-  return { authorizationUrl, session: { state, codeVerifier, workspaceId, createdAt: Date.now() } satisfies OAuthSession };
+  return { authorizationUrl, session: { state, codeVerifier, workspaceId, userId, provider, createdAt: Date.now() } satisfies OAuthSession };
 }
 
 export async function exchangeAuthorizationCode(provider: SocialProviderId, code: string, redirectUri: string, codeVerifier?: string): Promise<OAuthTokenSet> {

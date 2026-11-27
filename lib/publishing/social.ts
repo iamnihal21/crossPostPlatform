@@ -4,8 +4,7 @@ type ProviderResponse = {
   post_id?: string;
   status_code?: string;
   data?: { id?: string };
-  error?: { message?: string };
-  detail?: string;
+  error?: { code?: number };
 };
 
 async function providerRequest(url: string, token: string, body?: Record<string, string>, json = false) {
@@ -17,12 +16,13 @@ async function providerRequest(url: string, token: string, body?: Record<string,
     },
     body: body ? (json ? JSON.stringify(body) : new URLSearchParams(body)) : undefined,
     cache: "no-store",
+    redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
   const result = await response.json().catch(() => ({})) as ProviderResponse;
   if (!response.ok || result.error) {
-    const message = result.error?.message ?? result.detail ?? `Provider returned HTTP ${response.status}.`;
-    throw new Error(message.replace(/https?:\/\/\S+/gi, "[URL removed]"));
+    const code = typeof result.error?.code === "number" ? `, provider code ${result.error.code}` : "";
+    throw new Error(`The provider rejected the request (HTTP ${response.status}${code}).`);
   }
   return result;
 }

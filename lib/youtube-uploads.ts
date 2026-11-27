@@ -2,7 +2,9 @@ import type { User } from "@supabase/supabase-js";
 import type { z } from "zod";
 import { getErrorMessage } from "@/lib/errors";
 import { createYouTubeResumableUpload, getYouTubeVideo, refreshGoogleAccessToken } from "@/lib/publishing/youtube";
-import { ensureDefaultWorkspace } from "@/lib/social/connections";
+import { assertWorkspaceWriter, ensureDefaultWorkspace } from "@/lib/social/connections";
+import { discoverSocialAccounts } from "@/lib/social/discovery";
+import { publishingEnabled } from "@/lib/security-policy";
 import { decryptSecret, encryptSecret } from "@/lib/social/crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { youtubeUploadCompleteSchema, youtubeUploadInitSchema } from "@/lib/youtube-schema";
@@ -27,12 +29,14 @@ async function getValidGoogleAccessToken(connection: Connection) {
   const now = new Date();
   const accessTokenCiphertext = await encryptSecret(refreshed.accessToken);
   const admin = createSupabaseAdminClient();
-  const { error } = await admin.from("social_connections").update({
+  const { data: updated, error } = await admin.from("social_connections").update({
     access_token_ciphertext: accessTokenCiphertext,
     expires_at: new Date(now.getTime() + refreshed.expiresIn * 1000).toISOString(),
     updated_at: now.toISOString(),
-  }).eq("id", connection.id);
+  }).eq("id", connection.id).eq("status", "active")
+    .eq("access_token_ciphertext", connection.access_token_ciphertext).select("id").maybeSingle();
   if (error) throw error;
+  if (!updated) throw new Error("The YouTube connection changed. Try again.");
   return refreshed.accessToken;
 }
 
@@ -47,7 +51,9 @@ async function loadConnection(connectionId: string) {
 }
 
 export async function startYouTubeUpload(user: User, input: UploadInit) {
+  if (!publishingEnabled()) throw new Error("Publishing is paused.");
   const workspaceId = await ensureDefaultWorkspace(user);
+  await assertWorkspaceWriter(user.id, workspaceId);
   const admin = createSupabaseAdminClient();
   const { data: project, error: projectError } = await admin.from("projects").select("id")
     .eq("id", input.projectId).eq("workspace_id", workspaceId).eq("status", "active").maybeSingle();
@@ -64,6 +70,12 @@ export async function startYouTubeUpload(user: User, input: UploadInit) {
     .eq("id", input.socialAccountId).eq("workspace_id", workspaceId).eq("platform", "youtube").maybeSingle();
   if (accountError) throw accountError;
   if (!account) throw new Error("Connected YouTube account not found.");
+
+  const accessToken = await getValidGoogleAccessToken(await loadConnection(account.connection_id as string));
+  const channels = await discoverSocialAccounts("google", accessToken);
+  if (channels.length !== 1 || channels[0].externalAccountId !== account.external_account_id) {
+    throw new Error("Reconnect YouTube with the channel you want to publish to.");
+  }
 
   const { data: post, error: postError } = await admin.from("posts").insert({
     workspace_id: workspaceId,
@@ -86,7 +98,6 @@ export async function startYouTubeUpload(user: User, input: UploadInit) {
   if (targetError) throw targetError;
 
   try {
-    const accessToken = await getValidGoogleAccessToken(await loadConnection(account.connection_id as string));
     const uploadUrl = await createYouTubeResumableUpload({
       accessToken,
       title: input.title,
@@ -113,33 +124,37 @@ export async function finishYouTubeUpload(user: User, targetId: string, input: U
   if (targetError) throw targetError;
   if (!target) throw new Error("Upload target not found.");
   const { data: post, error: postError } = await admin.from("posts").select("id")
-    .eq("id", target.post_id).eq("workspace_id", workspaceId).maybeSingle();
+    .eq("id", target.post_id).eq("workspace_id", workspaceId).eq("created_by", user.id)
+    .eq("post_type", "video").eq("status", "uploading").maybeSingle();
   if (postError) throw postError;
-  if (!post) throw new Error("You do not have access to this upload.");
+  if (!post || target.status !== "uploading") throw new Error("This upload is unavailable.");
+  await assertWorkspaceWriter(user.id, workspaceId);
   const { data: account, error: accountError } = await admin.from("social_accounts")
     .select("id,connection_id,external_account_id,platform").eq("id", target.social_account_id)
     .eq("workspace_id", workspaceId).eq("platform", "youtube").maybeSingle();
   if (accountError) throw accountError;
   if (!account) throw new Error("Connected YouTube account not found.");
 
-  const now = new Date().toISOString();
-  if (input.status === "failed") {
-    await admin.from("post_targets").update({ status: "failed", error_message: input.error, updated_at: now }).eq("id", targetId);
-    await admin.from("posts").update({ status: "failed", updated_at: now }).eq("id", post.id);
-    return { status: "failed" as const };
+  let video;
+  if (input.status === "completed") {
+    const accessToken = await getValidGoogleAccessToken(await loadConnection(account.connection_id as string));
+    video = await getYouTubeVideo({ accessToken, videoId: input.videoId });
+    if (video.snippet?.channelId !== account.external_account_id) throw new Error("The uploaded video does not belong to the selected YouTube channel.");
   }
-
-  const accessToken = await getValidGoogleAccessToken(await loadConnection(account.connection_id as string));
-  const video = await getYouTubeVideo({ accessToken, videoId: input.videoId });
-  if (video.snippet?.channelId !== account.external_account_id) throw new Error("The uploaded video does not belong to the selected YouTube channel.");
-  await admin.from("post_targets").update({
-    status: "published",
-    provider_post_id: video.id,
-    error_message: null,
-    metadata: { privacy: video.status?.privacyStatus, upload_status: video.status?.uploadStatus },
-    published_at: now,
+  const status = video ? "published" : "failed";
+  const now = new Date().toISOString();
+  const { data: updated, error: updateError } = await admin.from("post_targets").update({
+    status,
+    provider_post_id: video?.id ?? null,
+    error_message: video ? null : "The browser reported that its upload did not complete.",
+    metadata: { privacy: video?.status?.privacyStatus, upload_status: video?.status?.uploadStatus },
+    published_at: video ? now : null,
     updated_at: now,
-  }).eq("id", targetId);
-  await admin.from("posts").update({ status: "published", published_at: now, updated_at: now }).eq("id", post.id);
-  return { status: "published" as const, videoId: video.id };
+  }).eq("id", targetId).eq("status", "uploading").select("id").maybeSingle();
+  if (updateError) throw updateError;
+  if (!updated) throw new Error("This upload has already been finalized.");
+  const { error: finishError } = await admin.from("posts").update({ status, published_at: video ? now : null, updated_at: now })
+    .eq("id", post.id).eq("status", "uploading");
+  if (finishError) throw finishError;
+  return { status, videoId: video?.id };
 }

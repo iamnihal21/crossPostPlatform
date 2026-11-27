@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerEnvironment } from "@/lib/env";
-import { getErrorMessage } from "@/lib/errors";
-import { assertWorkspaceMembership, saveSocialConnection } from "@/lib/social/connections";
+import { assertConnectionManager, saveSocialConnection } from "@/lib/social/connections";
 import { discoverSocialAccounts } from "@/lib/social/discovery";
 import { decodeOAuthSession, exchangeAuthorizationCode } from "@/lib/social/oauth";
 import { isSocialProvider } from "@/lib/social/providers";
@@ -18,13 +17,13 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pro
     if (providerError) throw new Error(`Provider authorization failed: ${providerError}`);
     const code = request.nextUrl.searchParams.get("code");
     const returnedState = request.nextUrl.searchParams.get("state");
-    const session = decodeOAuthSession(request.cookies.get(cookieName)?.value);
+    const session = await decodeOAuthSession(request.cookies.get(cookieName)?.value);
     if (!code || !returnedState || !session || session.state !== returnedState) throw new Error("OAuth state validation failed.");
 
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) throw new Error("Authentication is required.");
-    await assertWorkspaceMembership(user.id, session.workspaceId);
+    if (!user || user.id !== session.userId || session.provider !== provider) throw new Error("OAuth session does not match.");
+    await assertConnectionManager(user.id, session.workspaceId);
 
     const environment = getServerEnvironment();
     const redirectUri = `${environment.NEXT_PUBLIC_APP_URL}/api/oauth/${provider}/callback`;
@@ -32,13 +31,13 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pro
     const accounts = await discoverSocialAccounts(provider, tokens.accessToken);
     await saveSocialConnection({ user, workspaceId: session.workspaceId, provider, tokens, accounts });
     destination.searchParams.set("connected", provider);
-  } catch (error) {
-    console.error("OAuth callback failed", { provider, error: getErrorMessage(error) });
+  } catch {
+    console.error("OAuth callback failed", { provider });
     destination.searchParams.set("error", "connection_failed");
     destination.searchParams.set("provider", provider);
   }
 
   const response = NextResponse.redirect(destination);
-  response.cookies.delete(cookieName);
+  response.cookies.set(cookieName, "", { path: `/api/oauth/${provider}`, maxAge: 0 });
   return response;
 }
