@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { X, type LucideIcon } from "lucide-react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
@@ -16,7 +17,8 @@ export function Sidebar({ open, onClose, account }: SidebarProps) {
       <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-line bg-panel px-4 py-5 transition-transform lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex h-10 items-center justify-between px-2">
           <Link href="/" className="flex items-center gap-2.5 font-bold tracking-tight text-ink" onClick={onClose}>
-            <span className="grid size-8 place-items-center rounded-xl bg-slate-950 text-sm text-brand-400 shadow-sm">P</span>
+            {/* <span className="grid size-8 place-items-center rounded-xl bg-slate-950 text-sm text-brand-400 shadow-sm">P</span> */}
+            <Image src="/speedmvps.webp" alt="" width={24} height={24} />
             <span className="text-lg">postlane</span>
           </Link>
           <button className="grid size-9 place-items-center rounded-lg text-muted hover:bg-raised lg:hidden" onClick={onClose} aria-label="Close menu"><X className="size-5" /></button>

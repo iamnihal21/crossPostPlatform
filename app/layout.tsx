@@ -11,7 +11,9 @@ export const metadata: Metadata = {
     template: "%s · Postlane",
   },
   description: "Plan, publish, and understand every social channel from one workspace.",
+  icons: { icon: "/speedmvps.webp" },
 };
+
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   let account: string | null = null;
