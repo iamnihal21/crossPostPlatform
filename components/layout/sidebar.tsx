@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Settings, X, type LucideIcon } from "lucide-react";
+import { X, type LucideIcon } from "lucide-react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { primaryNavigation, workspaceNavigation } from "@/lib/navigation";
 
-type SidebarProps = { open: boolean; onClose: () => void };
+type SidebarProps = { open: boolean; onClose: () => void; account: string | null };
 
-export function Sidebar({ open, onClose }: SidebarProps) {
+export function Sidebar({ open, onClose, account }: SidebarProps) {
   const pathname = usePathname();
   return (
     <>
@@ -22,12 +22,6 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           <button className="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 lg:hidden" onClick={onClose} aria-label="Close menu"><X className="size-5" /></button>
         </div>
 
-        <button className="mt-5 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left hover:border-slate-300">
-          <span className="grid size-9 place-items-center rounded-lg bg-brand-100 text-xs font-bold text-brand-700">AP</span>
-          <span className="min-w-0 flex-1"><span className="block text-[10px] text-slate-400">Workspace</span><span className="block truncate text-xs font-semibold text-slate-800">Acme Products</span></span>
-          <ChevronDown className="size-4 text-slate-400" aria-hidden />
-        </button>
-
         <nav className="mt-6 space-y-1" aria-label="Main navigation">
           {primaryNavigation.map((item) => <NavigationLink key={item.label} item={item} active={pathname === item.href} onClick={onClose} />)}
         </nav>
@@ -37,24 +31,23 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </nav>
 
         <div className="mt-auto border-t border-slate-100 pt-4">
-          <NavigationLink item={{ label: "Settings", href: "/settings", icon: Settings }} active={pathname === "/settings"} onClick={onClose} />
-          <div className="mt-3 flex items-center gap-3 rounded-xl p-2">
-            <span className="grid size-9 place-items-center rounded-full bg-violet-100 text-xs font-bold text-violet-700">AS</span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">Arjun Sharma</span><span className="block truncate text-[10px] text-slate-400">arjun@acme.co</span></span>
+          {account ? <div className="flex items-center gap-2 rounded-xl p-2">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-violet-100 text-sm font-bold text-violet-700">{account[0]?.toUpperCase()}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={account}>{account}</span>
             <SignOutButton />
-          </div>
+          </div> : <Link href="/login" onClick={onClose} className="block px-3 py-2 text-sm font-semibold text-brand-700">Sign in</Link>}
         </div>
       </aside>
     </>
   );
 }
 
-type NavigationItem = { label: string; href: string; icon: LucideIcon; badge?: string };
+type NavigationItem = { label: string; href: string; icon: LucideIcon };
 function NavigationLink({ item, active, onClick }: { item: NavigationItem; active: boolean; onClick: () => void }) {
   const Icon = item.icon;
   return (
     <Link href={item.href} onClick={onClick} aria-current={active ? "page" : undefined} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${active ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
-      <Icon className="size-[18px]" aria-hidden /><span className="flex-1">{item.label}</span>{item.badge && <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-bold text-brand-700">{item.badge}</span>}
+      <Icon className="size-[18px]" aria-hidden /><span>{item.label}</span>
     </Link>
   );
 }

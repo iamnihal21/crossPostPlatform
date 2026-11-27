@@ -1,7 +1,8 @@
 import type { User } from "@supabase/supabase-js";
 import { getErrorMessage } from "@/lib/errors";
 import type { z } from "zod";
-import { postInputSchema } from "@/lib/post-schema";
+import { postInputSchema, postMediaLimit, postMediaTypes } from "@/lib/post-schema";
+import { publishSocialPost } from "@/lib/publishing/social";
 import { publishLinkedInTextPost } from "@/lib/publishing/linkedin";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { ensureDefaultWorkspace } from "@/lib/social/connections";
@@ -32,69 +33,147 @@ export async function getComposerProjects(user: User): Promise<ComposerProject[]
   }));
 }
 
-async function publishTarget(targetId: string, socialAccountId: string, content: string) {
+const textLimits: Record<string, number> = { linkedin: 3000, facebook: 3000, instagram: 2200, threads: 500, x: 280 };
+type Target = { id: string; social_account_id: string; platform: string; status: string };
+
+async function publishTarget(post: { workspace_id: string; project_id: string; content: string; created_by: string; metadata: { mediaId?: string; mediaType?: string } }, target: Target) {
   const admin = createSupabaseAdminClient();
-  await admin.from("post_targets").update({ status: "publishing", updated_at: new Date().toISOString() }).eq("id", targetId);
-  const { data: account, error } = await admin.from("social_accounts").select("id,platform,external_account_id,connection_id,social_connections!inner(status,access_token_ciphertext,expires_at)").eq("id", socialAccountId).single();
+  const { data: mapping, error: mappingError } = await admin.from("project_social_accounts")
+    .select("social_account_id").eq("project_id", post.project_id).eq("social_account_id", target.social_account_id).maybeSingle();
+  if (mappingError) throw mappingError;
+  if (!mapping) throw new Error("The account is no longer assigned to this project.");
+
+  const { data: account, error } = await admin.from("social_accounts")
+    .select("platform,external_account_id,account_token_ciphertext,social_connections!inner(status,access_token_ciphertext,expires_at)")
+    .eq("id", target.social_account_id).eq("workspace_id", post.workspace_id).single();
   if (error) throw error;
   const connection = account.social_connections as unknown as { status: string; access_token_ciphertext: string; expires_at: string | null };
-  if (connection.status !== "active") throw new Error("This social connection must be reconnected before publishing.");
-  if (connection.expires_at && new Date(connection.expires_at).getTime() <= Date.now()) throw new Error("The access token has expired. Reconnect the account and try again.");
-  const accessToken = await decryptSecret(connection.access_token_ciphertext);
+  if (connection.status !== "active") throw new Error("Reconnect this account before publishing.");
 
-  if (account.platform !== "linkedin") throw new Error(`${account.platform} publishing is not available in this component yet.`);
-  return publishLinkedInTextPost({ accessToken, personId: account.external_account_id as string, content });
+  const meta = account.platform === "facebook" || account.platform === "instagram";
+  const pageToken = meta ? account.account_token_ciphertext as string | null : null;
+  if (meta && !pageToken) throw new Error("Reconnect Facebook and grant access to the Page to refresh its publishing token.");
+  if (!pageToken && connection.expires_at && Date.parse(connection.expires_at) <= Date.now()) {
+    throw new Error("The access token expired. Reconnect the account and try again.");
+  }
+  const token = await decryptSecret(pageToken ?? connection.access_token_ciphertext);
+  if (account.platform === "linkedin") {
+    return (await publishLinkedInTextPost({ accessToken: token, personId: account.external_account_id, content: post.content })).providerPostId;
+  }
+
+  let media;
+  if (post.metadata.mediaId && post.metadata.mediaType) {
+    const { data, error } = await admin.storage.from("post-media")
+      .createSignedUrl(`${post.created_by}/${post.metadata.mediaId}`, 3600);
+    if (error) throw new Error("The attached media is unavailable.");
+    media = { type: post.metadata.mediaType, url: data.signedUrl };
+  }
+  return publishSocialPost({ platform: account.platform, accountId: account.external_account_id, token, content: post.content, media });
+}
+
+export async function publishQueuedPost(postId: string) {
+  const admin = createSupabaseAdminClient();
+  const now = new Date().toISOString();
+  const { data: post, error } = await admin.from("posts").update({ status: "publishing", updated_at: now })
+    .eq("id", postId).eq("status", "scheduled").lte("scheduled_for", now)
+    .select("id,workspace_id,project_id,created_by,content,metadata").maybeSingle();
+  if (error) throw error;
+  if (!post) return null;
+
+  const { data: project, error: projectError } = await admin.from("projects").select("status")
+    .eq("id", post.project_id).eq("workspace_id", post.workspace_id).maybeSingle();
+  if (projectError) throw projectError;
+  const { data: targets, error: targetError } = await admin.from("post_targets").select("id,social_account_id,platform,status").eq("post_id", post.id);
+  if (targetError) throw targetError;
+
+  const results = await Promise.all((targets as Target[]).map(async (target) => {
+    let providerPostId: string | undefined;
+    let message: string | undefined;
+    try {
+      if (project?.status !== "active") throw new Error("The project is archived.");
+      providerPostId = await publishTarget(post, target);
+    } catch (error) {
+      message = getErrorMessage(error).slice(0, 1000);
+    }
+    const recordedAt = new Date().toISOString();
+    const { error } = await admin.from("post_targets").update({
+      status: providerPostId ? "published" : "failed",
+      provider_post_id: providerPostId ?? null,
+      published_at: providerPostId ? recordedAt : null,
+      error_message: message ?? null,
+      updated_at: recordedAt,
+    }).eq("id", target.id);
+    if (error) throw error;
+    return { targetId: target.id, ok: Boolean(providerPostId), error: message };
+  }));
+  const succeeded = results.filter((result) => result.ok).length;
+  const status = succeeded === 0 ? "failed" : succeeded === results.length ? "published" : "partially_failed";
+  const finishedAt = new Date().toISOString();
+  const { error: finishError } = await admin.from("posts").update({
+    status, published_at: succeeded ? finishedAt : null, updated_at: finishedAt,
+  }).eq("id", postId);
+  if (finishError) throw finishError;
+  return { postId, status, results };
 }
 
 export async function createPost(user: User, input: PostInput) {
   const workspaceId = await ensureDefaultWorkspace(user);
   const admin = createSupabaseAdminClient();
-  const { data: project, error: projectError } = await admin.from("projects").select("id").eq("id", input.projectId).eq("workspace_id", workspaceId).eq("status", "active").maybeSingle();
+  const { data: project, error: projectError } = await admin.from("projects").select("id")
+    .eq("id", input.projectId).eq("workspace_id", workspaceId).eq("status", "active").maybeSingle();
   if (projectError) throw projectError;
   if (!project) throw new Error("Project not found or archived.");
 
-  const uniqueAccountIds = [...new Set(input.socialAccountIds)];
-  const { data: mappings, error: mappingError } = await admin.from("project_social_accounts").select("social_account_id,social_accounts!inner(id,platform)").eq("project_id", input.projectId).in("social_account_id", uniqueAccountIds);
+  const accountIds = [...new Set(input.socialAccountIds)];
+  const { data: mappings, error: mappingError } = await admin.from("project_social_accounts")
+    .select("social_account_id,social_accounts!inner(platform,workspace_id)").eq("project_id", project.id)
+    .eq("social_accounts.workspace_id", workspaceId).in("social_account_id", accountIds);
   if (mappingError) throw mappingError;
-  if ((mappings ?? []).length !== uniqueAccountIds.length) throw new Error("Every selected account must be assigned to this project.");
-  if (input.action === "publish" && mappings?.some((mapping) => (mapping.social_accounts as unknown as { platform: string }).platform !== "linkedin")) throw new Error("Immediate publishing currently supports LinkedIn text posts only.");
-
-  const { data: post, error: postError } = await admin.from("posts").insert({
-    workspace_id: workspaceId,
-    project_id: input.projectId,
-    content: input.content,
-    status: input.action === "draft" ? "draft" : "publishing",
-    created_by: user.id,
-  }).select("id").single();
-  if (postError) throw postError;
-
-  const targetRows = (mappings ?? []).map((mapping) => ({
-    post_id: post.id,
+  if (mappings?.length !== accountIds.length) throw new Error("Every selected account must be assigned to this project.");
+  const targets = mappings.map((mapping) => ({
     social_account_id: mapping.social_account_id,
     platform: (mapping.social_accounts as unknown as { platform: string }).platform,
-    status: "pending",
   }));
-  const { data: targets, error: targetError } = await admin.from("post_targets").insert(targetRows).select("id,social_account_id");
-  if (targetError) throw targetError;
-  if (input.action === "draft") return { postId: post.id as string, status: "draft" as const, results: [] };
 
-  const results = [] as { targetId: string; ok: boolean; error?: string }[];
-  for (const target of targets ?? []) {
-    try {
-      const result = await publishTarget(target.id as string, target.social_account_id as string, input.content);
-      const publishedAt = new Date().toISOString();
-      await admin.from("post_targets").update({ status: "published", provider_post_id: result.providerPostId, published_at: publishedAt, error_message: null, updated_at: publishedAt }).eq("id", target.id);
-      results.push({ targetId: target.id as string, ok: true });
-    } catch (error) {
-      const message = getErrorMessage(error).slice(0, 1000);
-      await admin.from("post_targets").update({ status: "failed", error_message: message, updated_at: new Date().toISOString() }).eq("id", target.id);
-      results.push({ targetId: target.id as string, ok: false, error: message });
+  let mediaType: string | undefined;
+  let mediaSize = 0;
+  if (input.mediaId) {
+    const { data, error } = await admin.storage.from("post-media").info(`${user.id}/${input.mediaId}`);
+    mediaType = data?.contentType ?? data?.metadata?.mimetype;
+    mediaSize = data?.size ?? data?.metadata?.size ?? 0;
+    if (error || !data || mediaSize <= 0 || mediaSize > postMediaLimit ||
+      !postMediaTypes.some((type) => type === mediaType)) throw new Error("The uploaded media is missing or unsupported.");
+  }
+  for (const { platform } of targets) {
+    const max = textLimits[platform];
+    if (!max) throw new Error("Choose the YouTube video composer to upload a Short.");
+    if (Array.from(input.content).length > max) throw new Error(`${platform} captions must be at most ${max} characters.`);
+    if (mediaType && platform !== "facebook" && platform !== "instagram") {
+      throw new Error("Attachments are available for Facebook and Instagram in this composer.");
+    }
+    if (platform === "instagram" && (!mediaType || mediaType === "image/png")) {
+      throw new Error("Instagram requires a JPEG image or MP4 Reel.");
+    }
+    if (platform === "instagram" && mediaType === "image/jpeg" && mediaSize > 8 * 1024 * 1024) {
+      throw new Error("Instagram JPEG photos must be 8 MB or smaller.");
     }
   }
 
-  const succeeded = results.filter((result) => result.ok).length;
-  const status = succeeded === results.length ? "published" : succeeded === 0 ? "failed" : "partially_failed";
-  const now = new Date().toISOString();
-  await admin.from("posts").update({ status, published_at: succeeded ? now : null, updated_at: now }).eq("id", post.id);
-  return { postId: post.id as string, status, results };
+  if (input.action === "schedule" && !process.env.CRON_SECRET) {
+    throw new Error("The scheduler is unavailable. Configure CRON_SECRET and the scheduled worker first.");
+  }
+  const status = input.action === "draft" ? "draft" : "scheduled";
+  const { data: postId, error } = await admin.rpc("enqueue_post", {
+    p_workspace: workspaceId, p_project: project.id, p_user: user.id, p_content: input.content,
+    p_status: status, p_scheduled_for: input.action === "schedule" ? input.scheduledFor : input.action === "publish" ? new Date().toISOString() : null,
+    p_metadata: { mediaId: input.mediaId, mediaType }, p_targets: targets,
+  });
+  if (error) throw error;
+  if (input.action === "publish") {
+    const result = await publishQueuedPost(postId);
+    if (result) return result;
+    // A concurrent scheduler may already have claimed the post.
+    return { postId: postId as string, status: "publishing" as const, results: [] };
+  }
+  return { postId: postId as string, status, results: [] };
 }

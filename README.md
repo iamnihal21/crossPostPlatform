@@ -10,7 +10,9 @@ The production application is being rebuilt component by component with Next.js 
 - Secure OAuth connections for supported social providers
 - Encrypted provider-token storage
 - Multi-project creation, account assignment, editing, and archiving
-- Project-scoped post composer with drafts, LinkedIn publishing, and direct YouTube video uploads
+- Project-scoped composer for Facebook Pages, Instagram, LinkedIn, X and Threads, plus direct YouTube uploads
+- Calendar with scheduled posts, cancellation and draft history
+- Publishing outcomes by platform and recent Facebook and Instagram engagement
 - Responsive desktop and mobile layouts
 
 ## Production development
@@ -75,7 +77,23 @@ https://YOUR_DOMAIN/api/oauth/threads/callback
 https://YOUR_DOMAIN/api/oauth/google/callback
 ```
 
-LinkedIn text publishing and resumable YouTube uploads are implemented. Scheduled background jobs and analytics syncing are separate components still to be implemented.
+### Publishing with Facebook and Instagram
+
+Apply `202611270001_media_scheduling.sql` after the YouTube migration. It creates the private media bucket and the database function that saves a post and its destinations together. In Projects, assign the Facebook Page and linked Instagram professional account to the same project if you want to publish to both. In Create post, choose the project and check the accounts you want.
+
+Facebook supports text, JPEG or PNG photos, and MP4 videos. Instagram requires a JPEG or MP4 Reel. You can attach one file up to 50 MB and preview it before posting. Use a vertical H.264/AAC MP4 for the first Reel test. Facebook and Instagram require the publishing permissions granted during OAuth. If the provider reports an expired token or missing permission, reconnect the account.
+
+LinkedIn, X, and Threads support text in the social composer. YouTube Shorts use the separate video composer and can be uploaded immediately.
+
+### Scheduled publishing
+
+Set a strong `CRON_SECRET` in the Next.js server environment and restart the app. For local tests, run `npm run worker` in a second terminal while `npm run dev` is running. For deployment, configure your hosting scheduler to issue an authenticated `GET /api/cron/publish` every minute with `Authorization: Bearer <CRON_SECRET>`. To trigger a single check manually, with the secret exported in your shell, run:
+
+```bash
+curl --fail-with-body -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/publish
+```
+
+The worker claims up to three due posts per call. Calendar lists the scheduled time in UTC and allows cancellation until a worker starts publishing. Overview records platform errors. Check the destination account before reposting after a timeout, since a provider may have accepted the request before the response was lost.
 
 ## Live preview
 

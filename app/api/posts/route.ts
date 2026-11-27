@@ -4,6 +4,8 @@ import { postInputSchema } from "@/lib/post-schema";
 import { createPost } from "@/lib/posts";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+export const maxDuration = 120;
+
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient();

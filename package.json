@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "worker": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/publish-worker.mjs",
     "build": "next build",
     "start": "next start",
     "test": "node --test lib/*.test.ts lib/publishing/*.test.ts",

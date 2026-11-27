@@ -17,3 +17,10 @@ test("rejects an empty post and missing targets", () => {
   const result = postInputSchema.safeParse({ ...validPost, content: "", socialAccountIds: [] });
   assert.equal(result.success, false);
 });
+
+test("requires a future instant for a scheduled media-only post", () => {
+  const post = { ...validPost, content: "", mediaId: validPost.projectId, action: "schedule" };
+  assert.equal(postInputSchema.safeParse(post).success, false);
+  assert.equal(postInputSchema.safeParse({ ...post, scheduledFor: new Date(Date.now() - 60_000).toISOString() }).success, false);
+  assert.equal(postInputSchema.safeParse({ ...post, scheduledFor: new Date(Date.now() + 60_000).toISOString() }).success, true);
+});
