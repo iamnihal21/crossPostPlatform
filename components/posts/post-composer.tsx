@@ -11,7 +11,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 const platforms: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", threads: "Threads", x: "X" };
 const limits: Record<string, number> = { facebook: 3000, instagram: 2200, linkedin: 3000, threads: 500, x: 280 };
-const field = "mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100";
+const field = "mt-2 w-full rounded-lg border border-line-strong bg-panel px-3 py-2.5 text-base focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100";
 type Action = "draft" | "publish" | "schedule";
 
 export function PostComposer({ projects, schedulerReady }: { projects: ComposerProject[]; schedulerReady: boolean }) {
@@ -93,15 +93,15 @@ export function PostComposer({ projects, schedulerReady }: { projects: ComposerP
     }
   }
 
-  if (!projects.length) return <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8">
+  if (!projects.length) return <div className="rounded-2xl border border-dashed border-line-strong bg-panel p-8">
     <h2 className="text-lg font-semibold">Create a project first</h2>
-    <Link href="/projects" className="mt-2 inline-block text-brand-700 underline">Open Projects to assign connected accounts</Link>
+    <Link href="/projects" className="mt-2 inline-block text-brand-300 underline">Open Projects to assign connected accounts</Link>
   </div>;
 
   return (
     <form onSubmit={(event) => { event.preventDefault(); void submit("publish"); }}>
       <fieldset disabled={Boolean(busy)} className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)]">
-        <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <section className="space-y-5 rounded-2xl border border-line bg-panel p-5 sm:p-6">
           <label className="block text-sm font-semibold">Project
             <select className={field} value={projectId} onChange={(event) => { setProjectId(event.target.value); setSelected([]); }}>
               {projects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -110,14 +110,14 @@ export function PostComposer({ projects, schedulerReady }: { projects: ComposerP
           <label className="block text-sm font-semibold">Caption
             <textarea className={field} rows={6} value={content} maxLength={6000} onChange={(event) => setContent(event.target.value)}
               placeholder="Write the caption for your post…" />
-            <span className={`block text-right text-sm ${Array.from(content.trim()).length > max ? "text-rose-700" : "text-slate-500"}`}>
+            <span className={`block text-right text-sm ${Array.from(content.trim()).length > max ? "text-rose-700" : "text-muted"}`}>
               {Array.from(content.trim()).length} / {max}
             </span>
           </label>
-          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
+          <div className="rounded-xl border border-dashed border-line-strong bg-canvas p-4">
             <label className="block text-sm font-semibold">
               <span className="flex items-center gap-2"><ImagePlus className="size-5" /> Add image or video</span>
-              <input key={file?.name ?? "empty"} className="mt-3 w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-100 file:px-3 file:py-2 file:font-semibold file:text-brand-800"
+              <input key={file?.name ?? "empty"} className="mt-3 w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-100 file:px-3 file:py-2 file:font-semibold file:text-brand-300"
                 type="file" accept={postMediaTypes.join(",")} onChange={(event) => {
                   const candidate = event.target.files?.[0];
                   if (!candidate) return;
@@ -129,49 +129,49 @@ export function PostComposer({ projects, schedulerReady }: { projects: ComposerP
                   setFile(candidate); setPreview(""); setMediaId(undefined); setMessage(undefined);
                 }} />
             </label>
-            <p className="mt-2 text-sm text-slate-600">One file up to 50 MB. Facebook accepts JPEG, PNG and MP4. Instagram accepts JPEG up to 8 MB or MP4 Reels.</p>
+            <p className="mt-2 text-sm text-muted">One file up to 50 MB. Facebook accepts JPEG, PNG and MP4. Instagram accepts JPEG up to 8 MB or MP4 Reels.</p>
             {file && <div className="mt-3 flex items-center justify-between gap-3 text-sm">
               <span className="truncate">{file.name}</span>
-              <button type="button" className="font-semibold text-brand-700 underline" onClick={() => { setFile(undefined); setPreview(""); setMediaId(undefined); }}>Remove</button>
+              <button type="button" className="font-semibold text-brand-300 underline" onClick={() => { setFile(undefined); setPreview(""); setMediaId(undefined); }}>Remove</button>
             </div>}
           </div>
-          <div className="border-t border-slate-100 pt-4">
+          <div className="border-t border-line-soft pt-4">
             <label className="block text-sm font-semibold">Schedule date and time
               <input className={field} type="datetime-local" value={scheduledFor} disabled={!schedulerReady} onChange={(event) => setScheduledFor(event.target.value)} />
             </label>
-            <p className="mt-2 text-sm text-slate-600">{schedulerReady ? "Uses your device’s local time." : "Scheduling becomes available once the publishing worker is configured."}</p>
+            <p className="mt-2 text-sm text-muted">{schedulerReady ? "Uses your device’s local time." : "Scheduling becomes available once the publishing worker is configured."}</p>
           </div>
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="secondary" disabled={invalid || Boolean(busy)} onClick={() => void submit("draft")}>Save draft</Button>
             <Button type="button" variant="secondary" disabled={invalid || !schedulerReady || !scheduledFor || Boolean(busy)} onClick={() => void submit("schedule")}><CalendarClock className="size-4" /> Schedule</Button>
             <Button type="submit" disabled={invalid || Boolean(busy)}><Send className="size-4" /> Publish now</Button>
           </div>
-          {busy && <p role="status" className="text-sm text-slate-600">{busy}</p>}
+          {busy && <p role="status" className="text-sm text-muted">{busy}</p>}
           {message && <p role={message.error ? "alert" : "status"} className={`rounded-lg p-3 text-sm ${message.error ? "bg-rose-50 text-rose-900" : "bg-emerald-50 text-emerald-900"}`}>{message.text}</p>}
         </section>
         <div className="space-y-5">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <section className="rounded-2xl border border-line bg-panel p-5">
             <h2 className="text-lg font-semibold">Publish to</h2>
             <div className="mt-3 grid gap-2">
               {accounts.map((account) => (
-                <label key={account.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 has-checked:border-brand-500 has-checked:bg-brand-50">
+                <label key={account.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-line p-3 has-checked:border-brand-500 has-checked:bg-brand-50">
                   <input type="checkbox" className="size-4 accent-brand-600" checked={selected.includes(account.id)}
                     onChange={(event) => setSelected(event.target.checked ? [...selected, account.id] : selected.filter((id) => id !== account.id))} />
                   <span className="min-w-0"><span className="block truncate font-medium">{account.displayName}</span>
-                    <span className="text-sm text-slate-600">{platforms[account.platform]}</span></span>
+                    <span className="text-sm text-muted">{platforms[account.platform]}</span></span>
                 </label>
               ))}
-              {!accounts.length && <Link className="text-sm text-brand-700 underline" href="/projects">Assign accounts in Projects</Link>}
+              {!accounts.length && <Link className="text-sm text-brand-300 underline" href="/projects">Assign accounts in Projects</Link>}
             </div>
             {file && selected.length > 0 && !metaOnly && <p className="mt-3 text-sm text-amber-800">Choose only Facebook or Instagram accounts for an attachment.</p>}
             {instagram && (!file || file.type === "image/png") && <p className="mt-3 text-sm text-amber-800">Add a JPEG or MP4 to publish to Instagram.</p>}
             {oversizedInstagramPhoto && <p className="mt-3 text-sm text-amber-800">Choose a JPEG that is 8 MB or smaller for Instagram.</p>}
           </section>
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="flex items-center gap-2 border-b border-slate-100 p-4"><CheckCircle2 className="size-5 text-brand-700" /><h2 className="font-semibold">Post preview</h2></div>
+          <section className="overflow-hidden rounded-2xl border border-line bg-panel">
+            <div className="flex items-center gap-2 border-b border-line-soft p-4"><CheckCircle2 className="size-5 text-brand-300" /><h2 className="font-semibold">Post preview</h2></div>
             {preview && (file?.type === "video/mp4" ? <video controls src={preview} className="max-h-80 w-full bg-slate-950" /> :
-              <img src={preview} alt="Attached post image" className="max-h-80 w-full bg-slate-50 object-contain" />)}
-            <p className="whitespace-pre-wrap break-words p-4 text-base text-slate-700">{content.trim() || "Your caption will appear here."}</p>
+              <img src={preview} alt="Attached post image" className="max-h-80 w-full bg-canvas object-contain" />)}
+            <p className="whitespace-pre-wrap break-words p-4 text-base text-secondary">{content.trim() || "Your caption will appear here."}</p>
           </section>
         </div>
       </fieldset>

@@ -2,24 +2,56 @@
 
 @theme inline {
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --color-brand-50: #effcf1;
-  --color-brand-100: #dcf8e1;
-  --color-brand-200: #b8efc3;
+  --color-brand-50: #10271b;
+  --color-brand-100: #173524;
+  --color-brand-200: #1f5032;
+  --color-brand-300: #77ed9c;
   --color-brand-400: #00cc29;
   --color-brand-500: #008f30;
   --color-brand-600: #007b2a;
   --color-brand-700: #006323;
-  --color-brand-800: #004e1b;
+  --color-canvas: #0c100e;
+  --color-panel: #141a17;
+  --color-raised: #1b241f;
+  --color-hover: #26332b;
+  --color-line: #303e35;
+  --color-line-soft: #26332b;
+  --color-line-strong: #45584b;
+  --color-ink: #edf5ef;
+  --color-secondary: #c3d3c7;
+  --color-muted: #a0b4a6;
+  --color-faint: #849b8b;
+  --color-amber-50: #332609;
+  --color-amber-200: #604a17;
+  --color-amber-600: #f5bf59;
+  --color-amber-700: #ffd17a;
+  --color-amber-800: #ffda91;
+  --color-amber-950: #ffe7b7;
+  --color-blue-50: #14273b;
+  --color-blue-200: #2b4b68;
+  --color-blue-800: #b5dcff;
+  --color-emerald-50: #123022;
+  --color-emerald-200: #295841;
+  --color-emerald-600: #54de94;
+  --color-emerald-700: #86ebb1;
+  --color-emerald-800: #a0f2c1;
+  --color-emerald-900: #b8ffd3;
+  --color-red-50: #391e24;
+  --color-rose-50: #361d26;
+  --color-rose-700: #ff9cb4;
+  --color-rose-800: #ffb0c4;
+  --color-rose-900: #ffcad7;
 }
 
-* { border-color: var(--color-slate-200); }
-html { background: #f8fafc; }
-body { min-width: 320px; background: #f8fafc; color: #0f172a; font-family: var(--font-sans); }
+* { border-color: var(--color-line); }
+html { color-scheme: dark; background: var(--color-canvas); }
+body { min-width: 320px; background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); }
+input::placeholder, textarea::placeholder { color: var(--color-faint); }
 button, a { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 2px solid var(--color-brand-500);
+  outline: 2px solid var(--color-brand-300);
   outline-offset: 2px;
 }
-.eyebrow { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #94a3b8; }
-.section-title { font-size: 0.9375rem; font-weight: 700; color: #0f172a; }
-.section-description { margin-top: 0.125rem; font-size: 0.75rem; color: #94a3b8; }
+.eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-faint); }
+.section-title { font-size: 0.9375rem; font-weight: 700; color: var(--color-ink); }
+.section-description { margin-top: 0.125rem; font-size: 0.8125rem; color: var(--color-muted); }

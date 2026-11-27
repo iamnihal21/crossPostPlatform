@@ -9,11 +9,11 @@ export function PostStudio({ projects, schedulerReady }: { projects: ComposerPro
   const [youtube, setYoutube] = useState(false);
   return (
     <div className="space-y-5">
-      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1" aria-label="Composer type" role="group">
+      <div className="inline-flex rounded-xl border border-line bg-panel p-1" aria-label="Composer type" role="group">
         {[["Social post", false], ["YouTube Short", true]].map(([label, isYoutube]) => (
           <button key={String(label)} type="button" aria-pressed={youtube === isYoutube}
             onClick={() => setYoutube(Boolean(isYoutube))}
-            className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${youtube === isYoutube ? "bg-brand-600 text-white" : "text-slate-700"}`}>
+            className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${youtube === isYoutube ? "bg-brand-600 text-white" : "text-secondary"}`}>
             {label}
           </button>
         ))}

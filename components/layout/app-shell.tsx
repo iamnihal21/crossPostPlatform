@@ -12,7 +12,7 @@ export function AppShell({ children, account }: { children: ReactNode; account: 
   if (pathname === "/login") return children;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-canvas">
       <Sidebar open={navigationOpen} onClose={() => setNavigationOpen(false)} account={account} />
       <div className="lg:pl-64">
         <Topbar onOpenNavigation={() => setNavigationOpen(true)} />
