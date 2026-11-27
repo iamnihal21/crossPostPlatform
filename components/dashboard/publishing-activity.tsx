@@ -6,6 +6,16 @@ export function ActivityGate() {
   return <p className="rounded-xl border border-slate-200 bg-white p-5">Sign in to see your workspace. <Link className="font-semibold text-brand-700 underline" href="/login">Sign in</Link></p>;
 }
 
+export function PublishingSchemaNotice() {
+  return (
+    <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
+      <p className="font-semibold">Publishing database update needed</p>
+      <p className="mt-2">In your Supabase SQL Editor, apply <code className="break-all">202611190002_youtube_uploads.sql</code>,
+        then run <code className="break-all">202611270001_media_scheduling.sql</code> to finish updating the publishing schema. Reload this page when both are applied.</p>
+    </div>
+  );
+}
+
 export function PublishingActivityList({ posts, calendar = false }: { posts: PublishingActivity[]; calendar?: boolean }) {
   if (!posts.length) return <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8">
     <p>{calendar ? "No posts on your calendar yet." : "No posts in your workspace yet."}</p>

@@ -16,7 +16,7 @@ export default async function LoginPage() {
   return (
     <main className="grid min-h-screen place-items-center bg-slate-50 px-4 py-10">
       <div className="w-full max-w-md">
-        <div className="mb-7 text-center"><span className="mx-auto grid size-11 place-items-center rounded-xl bg-brand-600 text-lg font-bold text-white shadow-lg shadow-violet-200">P</span><h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-950">Welcome to Postlane</h1><p className="mt-2 text-sm text-slate-500">Sign in before connecting your YouTube channel.</p></div>
+        <div className="mb-7 text-center"><span className="mx-auto grid size-11 place-items-center rounded-xl bg-slate-950 text-lg font-bold text-brand-400 shadow-lg shadow-brand-200">P</span><h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-950">Welcome to Postlane</h1><p className="mt-2 text-sm text-slate-500">Sign in before connecting your YouTube channel.</p></div>
         <AuthForm />
       </div>
     </main>

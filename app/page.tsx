@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ActivityGate, PublishingActivityList } from "@/components/dashboard/publishing-activity";
+import { ActivityGate, PublishingActivityList, PublishingSchemaNotice } from "@/components/dashboard/publishing-activity";
 import { getPublishingActivity } from "@/lib/publishing-activity";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export default async function DashboardPage() {
     </header>
     <section aria-label="Recent posts" className="space-y-3">
       <h2 className="text-lg font-semibold">Recent posts</h2>
-      {posts ? <PublishingActivityList posts={posts} /> : <ActivityGate />}
+      {posts === "missing-post-title" ? <PublishingSchemaNotice /> : posts ? <PublishingActivityList posts={posts} /> : <ActivityGate />}
     </section>
   </div>;
 }

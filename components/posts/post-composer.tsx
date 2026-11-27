@@ -117,7 +117,7 @@ export function PostComposer({ projects, schedulerReady }: { projects: ComposerP
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
             <label className="block text-sm font-semibold">
               <span className="flex items-center gap-2"><ImagePlus className="size-5" /> Add image or video</span>
-              <input key={file?.name ?? "empty"} className="mt-3 w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:font-semibold file:text-violet-800"
+              <input key={file?.name ?? "empty"} className="mt-3 w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-100 file:px-3 file:py-2 file:font-semibold file:text-brand-800"
                 type="file" accept={postMediaTypes.join(",")} onChange={(event) => {
                   const candidate = event.target.files?.[0];
                   if (!candidate) return;
@@ -154,8 +154,8 @@ export function PostComposer({ projects, schedulerReady }: { projects: ComposerP
             <h2 className="text-lg font-semibold">Publish to</h2>
             <div className="mt-3 grid gap-2">
               {accounts.map((account) => (
-                <label key={account.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 has-checked:border-violet-500 has-checked:bg-violet-50">
-                  <input type="checkbox" className="size-4 accent-violet-600" checked={selected.includes(account.id)}
+                <label key={account.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 has-checked:border-brand-500 has-checked:bg-brand-50">
+                  <input type="checkbox" className="size-4 accent-brand-600" checked={selected.includes(account.id)}
                     onChange={(event) => setSelected(event.target.checked ? [...selected, account.id] : selected.filter((id) => id !== account.id))} />
                   <span className="min-w-0"><span className="block truncate font-medium">{account.displayName}</span>
                     <span className="text-sm text-slate-600">{platforms[account.platform]}</span></span>

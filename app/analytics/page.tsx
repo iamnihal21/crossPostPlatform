@@ -1,4 +1,4 @@
-import { ActivityGate } from "@/components/dashboard/publishing-activity";
+import { ActivityGate, PublishingSchemaNotice } from "@/components/dashboard/publishing-activity";
 import { getPublishingActivity, getRecentMetaEngagement } from "@/lib/publishing-activity";
 
 export const dynamic = "force-dynamic";
@@ -6,6 +6,10 @@ export const metadata = { title: "Analytics" };
 
 export default async function AnalyticsPage() {
   const posts = await getPublishingActivity("analytics");
+  if (posts === "missing-post-title") return <div className="space-y-6">
+    <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
+    <PublishingSchemaNotice />
+  </div>;
   const engagement = posts ? await getRecentMetaEngagement(posts) : [];
   const totals = new Map<string, { published: number; failed: number }>();
   for (const post of posts ?? []) {

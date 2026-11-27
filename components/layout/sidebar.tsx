@@ -16,7 +16,7 @@ export function Sidebar({ open, onClose, account }: SidebarProps) {
       <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-white px-4 py-5 transition-transform lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex h-10 items-center justify-between px-2">
           <Link href="/" className="flex items-center gap-2.5 font-bold tracking-tight text-slate-950" onClick={onClose}>
-            <span className="grid size-8 place-items-center rounded-xl bg-brand-600 text-sm text-white shadow-sm shadow-violet-200">P</span>
+            <span className="grid size-8 place-items-center rounded-xl bg-slate-950 text-sm text-brand-400 shadow-sm">P</span>
             <span className="text-lg">postlane</span>
           </Link>
           <button className="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 lg:hidden" onClick={onClose} aria-label="Close menu"><X className="size-5" /></button>
@@ -32,7 +32,7 @@ export function Sidebar({ open, onClose, account }: SidebarProps) {
 
         <div className="mt-auto border-t border-slate-100 pt-4">
           {account ? <div className="flex items-center gap-2 rounded-xl p-2">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-violet-100 text-sm font-bold text-violet-700">{account[0]?.toUpperCase()}</span>
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">{account[0]?.toUpperCase()}</span>
             <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={account}>{account}</span>
             <SignOutButton />
           </div> : <Link href="/login" onClick={onClose} className="block px-3 py-2 text-sm font-semibold text-brand-700">Sign in</Link>}

@@ -21,11 +21,12 @@ export async function getPublishingActivity(kind: "overview" | "calendar" | "ana
   if (kind === "overview") query.order("created_at", { ascending: false });
   if (kind === "analytics") query.gte("created_at", new Date(Date.now() - 30 * 86400_000).toISOString()).order("created_at", { ascending: false });
   const { data, error } = await query.limit(kind === "analytics" ? 1000 : 50);
+  if (error?.code === "42703" && error.message.includes("posts.title")) return "missing-post-title" as const;
   if (error) throw error;
   return data;
 }
 
-export type PublishingActivity = NonNullable<Awaited<ReturnType<typeof getPublishingActivity>>>[number];
+export type PublishingActivity = Exclude<Awaited<ReturnType<typeof getPublishingActivity>>, null | "missing-post-title">[number];
 
 export async function getRecentMetaEngagement(posts: PublishingActivity[]) {
   const targets = posts.slice(0, 50).flatMap((post) => post.post_targets.map((target) => ({
