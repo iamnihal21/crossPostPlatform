@@ -1,16 +1,21 @@
+import Link from "next/link";
 import { ActivityGate, PublishingSchemaNotice } from "@/components/dashboard/publishing-activity";
-import { getPublishingActivity, getRecentMetaEngagement } from "@/lib/publishing-activity";
+import { getPublishingActivity } from "@/lib/publishing-activity";
+import { getPostAnalyticsList } from "@/lib/post-analytics";
+import { platformName } from "@/lib/analytics-providers";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Analytics" };
 
-export default async function AnalyticsPage() {
+export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const requestedPage = Number((await searchParams).page);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 100_000 ? requestedPage : 1;
   const posts = await getPublishingActivity("analytics");
   if (posts === "missing-post-title") return <div className="space-y-6">
     <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
     <PublishingSchemaNotice />
   </div>;
-  const engagement = posts ? await getRecentMetaEngagement(posts) : [];
+  const library = posts === null ? null : await getPostAnalyticsList(page);
   const totals = new Map<string, { published: number; failed: number }>();
   for (const post of posts ?? []) {
     for (const { platform, status } of post.post_targets) {
@@ -35,19 +40,30 @@ export default async function AnalyticsPage() {
           </tbody>
         </table>
       </div>}
-    {engagement.length > 0 && <section className="space-y-3" aria-label="Recent Meta engagement">
-      <div><h2 className="text-lg font-semibold">Recent Facebook and Instagram engagement</h2>
-        <p className="mt-1 text-sm text-muted">Counts are fetched from Meta for up to 10 recent posts. A dash means Meta did not return that metric.</p></div>
-      <div className="overflow-x-auto rounded-2xl border border-line bg-panel">
-        <table className="w-full text-left">
-          <thead className="bg-canvas text-sm text-secondary"><tr><th scope="col" className="p-4">Post</th><th scope="col" className="p-4">Likes or reactions</th><th scope="col" className="p-4">Comments</th></tr></thead>
-          <tbody className="divide-y divide-line">{engagement.map((row) => (
-            <tr key={row.id}><th scope="row" className="p-4 font-medium"><span className="line-clamp-2 break-words">{row.caption}</span>
-              <span className="text-sm capitalize text-muted">{row.platform}</span></th>
-              <td className="p-4 tabular-nums">{row.reactions ?? "—"}</td><td className="p-4 tabular-nums">{row.comments ?? "—"}</td></tr>
-          ))}</tbody>
-        </table>
+    {library && <section className="space-y-3" aria-labelledby="published-posts">
+      <div>
+        <h2 id="published-posts" className="text-xl font-semibold">Post analysis</h2>
+        <p className="mt-1 text-sm text-muted">Open a post to see metrics for each account it was published to.</p>
       </div>
+      {library.posts.length === 0 && <p className="rounded-xl border border-line bg-panel p-5">{page === 1 ? "Publish a post in Postlane to see its analytics here." : "There are no posts on this page."}</p>}
+      {library.posts.length > 0 && <ul className="divide-y divide-line rounded-2xl border border-line bg-panel">
+        {library.posts.map((post) => (
+          <li key={post.id}>
+            <Link href={`/analytics/${post.id}`} prefetch={false} className="block rounded-xl p-4 hover:bg-raised">
+              <span className="line-clamp-2 break-words font-semibold text-ink">{post.title || post.content || "Media post"}</span>
+              <span className="mt-1 block text-sm text-muted">
+                {post.published_at && `${new Date(post.published_at).toISOString().slice(0, 10)} · `}
+                {[...new Set(post.post_targets.filter((target) => target.status === "published").map((target) => platformName(target.platform)))].join(", ")}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>}
+      {(page > 1 || library.hasMore) && <nav className="flex items-center gap-4 text-sm" aria-label="Post analysis pages">
+        {page > 1 && <Link className="text-brand-300 underline" href={`/analytics?page=${page - 1}`}>Previous page</Link>}
+        <span className="text-muted">Page {page}</span>
+        {library.hasMore && <Link className="text-brand-300 underline" href={`/analytics?page=${page + 1}`}>Next page</Link>}
+      </nav>}
     </section>}
   </div>;
 }

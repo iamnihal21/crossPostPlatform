@@ -105,6 +105,12 @@ Use the production HTTPS origin as `NEXT_PUBLIC_APP_URL`. Restrict portal sign-u
 
 Before rollout, test with an owner, a viewer, a separate workspace, and disposable social channels. Verify role boundaries, private credential storage, disconnect and provider-side revocation, one immediate publish, and one scheduled publish. Compare views and reach in the native analytics tools before and during a small pilot. Platform algorithms, media and audience behavior determine distribution, so a pilot cannot certify identical reach.
 
+## Per-post analytics
+
+Open Analytics and select a published post, or use View analytics in Overview. Postlane reads current counts by destination using the provider post IDs it has recorded. Older posts published outside of Postlane are outside this history. A dash represents a count that the provider did not return.
+
+YouTube supplies video views. Facebook, Instagram, and Threads supply views where available. X supplies impressions through its post metrics API and requires API read access. LinkedIn impressions and reach require Member Post Statistics access. After approval, set `LINKEDIN_POST_ANALYTICS=true`, restart Postlane, and reconnect LinkedIn to grant `r_member_postAnalytics`. Reconnect Threads if the existing token lacks `threads_manage_insights`. Provider metrics may lag behind publishing, and their definitions vary by platform.
+
 ## Live preview
 
 https://postlane-social-studio.shadylotus256.chatgpt.site

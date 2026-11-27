@@ -37,6 +37,8 @@ export function PublishingActivityList({ posts, calendar = false }: { posts: Pub
         </div>
         <div className="space-y-2">
           <p className="rounded-lg bg-brand-50 px-3 py-1 text-sm font-semibold capitalize text-brand-300">{post.status.replaceAll("_", " ")}</p>
+          {!calendar && (post.status === "published" || post.status === "partially_failed") &&
+            <Link href={`/analytics/${post.id}`} prefetch={false} className="block px-3 text-sm text-brand-300 underline">View analytics</Link>}
           {calendar && post.status === "scheduled" && <form action={cancelScheduledPost}>
             <input type="hidden" name="id" value={post.id} />
             <button className="px-3 py-1 text-sm font-medium text-rose-800 underline" type="submit">Cancel</button>

@@ -19,7 +19,7 @@ type Connection = {
   expires_at: string | null;
 };
 
-async function getValidGoogleAccessToken(connection: Connection) {
+export async function getValidGoogleAccessToken(connection: Connection) {
   if (connection.status !== "active") throw new Error("Reconnect this YouTube account before uploading.");
   const expiresAt = connection.expires_at ? new Date(connection.expires_at).getTime() : Number.POSITIVE_INFINITY;
   if (expiresAt > Date.now() + 60_000) return decryptSecret(connection.access_token_ciphertext);
